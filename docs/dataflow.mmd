@@ -1,0 +1,31 @@
+sequenceDiagram
+    autonumber
+    participant CLI as benchmark.py
+    participant G as generate_data.py
+    participant K as aead.py
+    participant C as AES-GCM / ChaCha20 (OpenSSL)
+    participant A as Ascon-AEAD128 (shim Python)
+    participant F as results/
+
+    CLI->>G: data sintetis 1 KB, 1 MB, 10 MB
+    G-->>CLI: byte sintetis (bukan data pasien)
+    CLI->>CLI: master = os.urandom(32)
+    CLI->>K: derive_key(master, algoritma) untuk 3 algoritma
+    K-->>CLI: subkunci 32 B / 32 B / 16 B (HKDF-SHA256)
+    CLI->>CLI: warm-up 1x per algoritma (tidak dicatat)
+    loop ulangan 1..10
+        CLI->>CLI: acak urutan algoritma
+        loop tiap algoritma dan ukuran
+            CLI->>K: nonce = os.urandom(nonce_len)
+            K->>C: encrypt(key, nonce, plaintext) [diukur]
+            K->>A: encrypt(key, nonce, plaintext) [diukur]
+            C-->>CLI: ciphertext || tag
+            A-->>CLI: ciphertext || tag
+            CLI->>K: decrypt(key, nonce, ct) [diukur]
+            K-->>CLI: plaintext / AuthenticationError
+            CLI->>CLI: SHA-256(plaintext) == SHA-256(asli)?
+            CLI->>F: tambah 2 baris raw.csv (encrypt, decrypt)
+        end
+    end
+    CLI->>F: summary.csv (mean, stdev sampel, MB/s, n=10)
+    CLI->>F: device.json (CPU, RAM, OS, versi Python & pustaka)

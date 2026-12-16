@@ -1,0 +1,47 @@
+flowchart LR
+    subgraph Klien["Pusat data Puskesmas"]
+        PT["Berkas rujukan medis<br/>(data sintetis 1 KB / 1 MB / 10 MB)"]
+        MK["Kunci master acak<br/>os.urandom(32)"]
+        HKDF["HKDF-SHA256<br/>derive_key(alg)"]
+        AEAD["Modul AEAD seragam<br/>src/aead.py"]
+        PT --> AEAD
+        MK --> HKDF
+        HKDF -->|"subkunci 32/32/16 byte"| AEAD
+    end
+
+    subgraph Algoritma["Implementasi kriptografi"]
+        AES["AES-256-GCM<br/>OpenSSL via cryptography<br/>kunci 32 B, nonce 12 B"]
+        CHA["ChaCha20-Poly1305<br/>OpenSSL via cryptography<br/>kunci 32 B, nonce 12 B"]
+        ASC["Ascon-AEAD128<br/>shim Python terverifikasi KAT<br/>kunci 16 B, nonce 16 B"]
+    end
+
+    AEAD --> AES
+    AEAD --> CHA
+    AEAD --> ASC
+
+    subgraph Keluaran["Keluaran terautentikasi"]
+        CT["ciphertext || tag 16 B"]
+        H2["SHA-256 plaintext asli"]
+    end
+
+    AES --> CT
+    CHA --> CT
+    ASC --> CT
+    PT --> H2
+
+    CT --> DEC["Dekripsi + verifikasi tag"]
+    DEC -->|"tag valid"| OK["Plaintext; SHA-256 dibandingkan dengan asli"]
+    DEC -->|"tag tidak valid"| ERR["AuthenticationError<br/>(ditolak, tanpa plaintext)"]
+    H2 -.->|"pembanding"| OK
+
+    subgraph Uji["Lingkungan uji / benchmark"]
+        RAW["results/raw.csv<br/>180 baris"]
+        SUM["results/summary.csv<br/>9 kombinasi"]
+        DEV["results/device.json"]
+        PLOT["src/plot.py<br/>grafik throughput dan waktu"]
+        RAW --> SUM
+        SUM --> PLOT
+    end
+
+    CT -.->|"diukur time.perf_counter_ns"| RAW
+    DEV -.-> PLOT

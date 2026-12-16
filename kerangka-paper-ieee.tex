@@ -1,0 +1,110 @@
+% Kerangka Paper Final Project - Kriptografi dan Keamanan Teknologi Informasi
+% Cara pakai: Overleaf > New Project > Upload Project, atau buka template
+% "IEEE Conference Template" di Overleaf lalu salin isi bagian di bawah.
+% Batas: MAKSIMAL 4 HALAMAN termasuk referensi.
+% Hapus semua komentar petunjuk [...] sebelum dikumpulkan.
+
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+
+\begin{document}
+
+\title{[Judul Spesifik: mis. Design and Evaluation of an Argon2id--AES-GCM\\
+File Encryptor for Clinic Medical Records]}
+
+\author{\IEEEauthorblockN{[Nama Lengkap]}
+\IEEEauthorblockA{\textit{Department of Informatics Engineering} \\
+\textit{University of Mataram}\\
+Mataram, Indonesia \\
+NIM: [NIM]}}
+
+\maketitle
+
+\begin{abstract}
+[150--200 kata: konteks dan masalah (1--2 kalimat), solusi dan algoritma yang dipakai,
+metode pengujian, hasil utama dengan angka (mis. throughput, semua uji manipulasi
+terdeteksi), kesimpulan.]
+\end{abstract}
+
+\begin{IEEEkeywords}
+[3--5 kata kunci, mis. authenticated encryption, AES-GCM, Argon2id, file security]
+\end{IEEEkeywords}
+
+\section{Introduction}
+% [~1/2 halaman] Latar belakang konteks/studi kasus Anda, masalah keamanan yang nyata,
+% mengapa solusi kriptografi diperlukan, tujuan, dan kontribusi (2--3 butir).
+
+\section{Related Work}
+% [~1/2 halaman] Dasar teori algoritma yang dipakai (cite standar: NIST/RFC) dan
+% 2--3 karya/aplikasi terkait beserta perbedaannya dengan proyek Anda.
+
+\section{Proposed Method}
+\subsection{Threat Model}
+% Asumsi penyerang, aset yang dilindungi, dan apa yang di luar cakupan.
+\begin{table}[htbp]
+\caption{Threat model}
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+Asset & Threat & Countermeasure \\
+\midrule
+[...] & [...] & [...] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{System Architecture}
+% Wajib: minimal satu diagram arsitektur/alur data.
+\begin{figure}[htbp]
+\centering
+% \includegraphics[width=\columnwidth]{arsitektur.png}
+\fbox{\parbox{0.9\columnwidth}{\centering [Diagram arsitektur]\vspace{2cm}}}
+\caption{System architecture.}
+\end{figure}
+
+\subsection{Algorithms and Parameters}
+% Algoritma, ukuran kunci, nonce, salt, parameter KDF, format file, manajemen kunci,
+% dan ALASAN pemilihannya.
+
+\subsection{Testing Methodology}
+% Skenario uji (fungsional, kunci salah, manipulasi, ancaman spesifik, kinerja),
+% lingkungan uji (CPU, RAM, OS, versi pustaka), jumlah ulangan.
+
+\section{Results and Discussion}
+% [~1 1/4 halaman] Bagian dengan bobot terbesar (15%).
+\begin{table}[htbp]
+\caption{Functional and security test results}
+\centering
+\begin{tabular}{@{}llc@{}}
+\toprule
+ID & Scenario & Result \\
+\midrule
+T1 & Normal operation & Pass \\
+T2 & Wrong key/password & [...] \\
+T3 & Tampering (1-byte change) & [...] \\
+T4 & [Application-specific] & [...] \\
+\bottomrule
+\end{tabular}
+\end{table}
+% Tabel/grafik kinerja (rata-rata +- simpangan baku). INTERPRETASIKAN hasilnya:
+% mengapa angka seperti itu, apa artinya bagi pengguna di konteks Anda.
+% Keterbatasan: apa yang belum dilindungi atau belum diuji.
+
+\section{Conclusion}
+% [~1/4 halaman] Jawab tujuan di Introduction, lalu saran pengembangan.
+The source code is available at \url{https://github.com/unram-if/kkti26-[b/c/d]/tree/[NIM]-v1.0}
+(branch \texttt{[NIM]}, tag \texttt{[NIM]-v1.0}).
+
+\begin{thebibliography}{00}
+% Minimal 8 referensi NYATA. Contoh format:
+\bibitem{b1} M. Dworkin, ``Recommendation for block cipher modes of operation: Galois/Counter Mode (GCM) and GMAC,'' NIST SP 800-38D, 2007.
+\bibitem{b2} A. Biryukov, D. Dinu, D. Khovratovich, and S. Josefsson, ``Argon2 memory-hard function for password hashing and proof-of-work applications,'' RFC 9106, 2021.
+\bibitem{b3} A. J. Menezes, P. C. van Oorschot, and S. A. Vanstone, \textit{Handbook of Applied Cryptography}. Boca Raton, FL, USA: CRC Press, 1996.
+\bibitem{b4} [...]
+\end{thebibliography}
+
+\end{document}
