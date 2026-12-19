@@ -1,0 +1,255 @@
+% Paper berdasarkan template kerangka-paper-ieee.tex
+% Judul, penulis, dan URL repositori memakai placeholder untuk diisi sebelum publikasi.
+% Batas: MAKSIMAL 4 HALAMAN termasuk referensi.
+
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{fontspec}
+\setmainfont{texgyretermes}[Extension=.otf,
+  UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+
+\renewcommand{\figurename}{Gambar}
+\renewcommand{\tablename}{Tabel}
+\renewcommand{\refname}{Referensi}
+\setlength{\textfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+
+\begin{document}
+
+\title{Analisis Kinerja AES-256-GCM, ChaCha20-Poly1305, dan Ascon-AEAD128 untuk Pengamanan Berkas Rujukan Medis Puskesmas}
+
+\author{\IEEEauthorblockN{Muhammad Ravi Rayvansyah}
+\IEEEauthorblockA{\textit{Program Studi Teknik Informatika} \\
+\textit{Universitas Mataram}\\
+Mataram, Indonesia \\
+NIM: F1D02410078}}
+
+\maketitle
+
+\begin{abstract}
+Pertukaran berkas rujukan medis antara Puskesmas dan rumah sakit menuntut kerahasiaan dan keutuhan sekaligus. Penelitian ini membandingkan kinerja dan perilaku keamanan tiga skema \emph{authenticated encryption with associated data} (AEAD), yaitu AES-256-GCM, ChaCha20-Poly1305, dan Ascon-AEAD128, pada berkas rujukan sintetis berukuran 1 KB, 1 MB, dan 10 MB di satu komputer. Benchmark mengukur 3 algoritma $\times$ 3 ukuran $\times$ 10 ulangan $\times$ 2 operasi (180 baris) dengan urutan algoritma diacak, pemanasan, pewaktu presisi nanodetik, verifikasi SHA-256 setiap dekripsi, dan validasi 1.089 vektor \emph{known-answer test} resmi ascon-c. AES-256-GCM mencapai throughput enkripsi 1.311,40 MB/s dan dekripsi 1.387,07 MB/s pada berkas 10 MB, diikuti ChaCha20-Poly1305 (820,11 dan 870,21 MB/s), sedangkan Ascon-AEAD128 pada implementasi Python murni mencapai 0,34 MB/s. Seluruh 18 uji fungsional dan keamanan lulus: manipulasi satu byte ciphertext, tag, kunci, maupun nonce ditolak, berbeda dengan RC4 yang mengembalikan data berubah tanpa peringatan. Hasil ini menegaskan perlunya AEAD untuk berkas rujukan medis, namun selisih kinerja Ascon mencerminkan bahasa implementasi, bukan batas algoritmiknya, dan kekuatan keamanannya 128 bit.
+\end{abstract}
+
+\begin{IEEEkeywords}
+AEAD; AES-256-GCM; ChaCha20-Poly1305; Ascon-AEAD128; rujukan medis
+\end{IEEEkeywords}
+
+\section{Pendahuluan}
+Sistem rujukan berjenjang dari Puskesmas ke rumah sakit mengharuskan berkas rujukan medis---hasil laboratorium, citra radiologi, dan resume medis---dikirim secara digital. Berkas tersebut memuat identitas pasien, diagnosis, dan tindakan yang termasuk data pribadi yang dilindungi. Dua risiko utama muncul: kebocoran isi berkas saat transit atau penyimpanan, dan modifikasi diam-diam (\emph{tampering}) yang mengubah isi berkas tanpa diketahui penerima.
+
+Enkripsi saja tidak cukup. Cipher arus tanpa autentikasi seperti RC4 memungkinkan penyerang mengubah bit ciphertext sehingga plaintext hasil dekripsi berubah tanpa indikasi kegagalan~\cite{b7}. Solusi modern adalah \emph{authenticated encryption with associated data} (AEAD)~\cite{b5} yang sekaligus menjamin kerahasiaan dan keutuhan data serta mengautentikasi data tambahan seperti metadata berkas.
+
+Tiga kandidat AEAD relevan untuk pengamanan berkas rujukan. AES-256-GCM~\cite{b1} adalah mode operasi standar pada AES~\cite{b2} yang dipakai luas di TLS 1.3~\cite{b9}. ChaCha20-Poly1305~\cite{b4} adalah cipher arus berbasis perangkat lunak yang dirancang cepat tanpa akselerasi perangkat keras dan juga dipakai di TLS 1.3. Ascon-AEAD128~\cite{b3} adalah standar kriptografi ringan NIST yang dipilih melalui kompetisi NIST \emph{Lightweight Cryptography} dan ditujukan untuk perangkat terbatas---relevan bila enkripsi dilakukan pada perangkat sederhana di fasilitas kesehatan tingkat pertama.
+
+Penelitian ini menjawab pertanyaan: bagaimana perbandingan kinerja enkripsi dan dekripsi ketiga skema AEAD pada berkas rujukan berukuran kecil hingga besar, dan bagaimana perilaku keamanannya terhadap manipulasi? Kontribusi penelitian: (1) kerangka pengukuran yang adil dengan pengacakan urutan, pemanasan, sepuluh ulangan, dan verifikasi SHA-256; (2) hasil kinerja konkret pada tiga ukuran berkas; (3) uji keamanan manipulasi termasuk pembanding RC4; dan (4) validasi kebenaran implementasi Ascon terhadap vektor uji resmi.
+
+\section{Penelitian Terkait}
+Dworkin menetapkan GCM dan GMAC sebagai mode operasi blok cipher dengan autentikasi~\cite{b1}, sedangkan AES ditetapkan sebagai standar enkripsi FIPS 197~\cite{b2}. Nir dan Langley menstandarkan ChaCha20-Poly1305 untuk protokol IETF~\cite{b4}, dan RFC 8446 menjadikan AES-GCM serta ChaCha20-Poly1305 sebagai AEAD wajib untuk TLS 1.3~\cite{b9}. McGrew mendefinisikan antarmuka umum AEAD untuk protokol internet~\cite{b5}. Popov melarang RC4 di TLS melalui RFC 7465 karena kerentanannya~\cite{b7}; RC4 karena itu hanya relevan sebagai pembanding buruk dalam uji integritas.
+
+Pada jalur kriptografi ringan, NIST menerbitkan SP 800-232 yang menstandarkan keluarga Ascon, termasuk Ascon-AEAD128 dengan kekuatan keamanan 128 bit~\cite{b3}. Krawczyk dan Eronen menetapkan HKDF sebagai fungsi derivasi kunci berbasis HMAC~\cite{b6}, yang dipakai penelitian ini untuk menurunkan subkunci per algoritma dari satu kunci master. FIPS 180-4 menjadi acuan SHA-256~\cite{b8} untuk verifikasi keutuhan berkas. Implementasi Python Ascon yang dipakai bersumber dari pustaka pyascon~\cite{b10}, dengan vektor uji resmi dari repositori ascon-c~\cite{b11}.
+
+Berbeda dari dokumen standar tersebut, penelitian ini menyajikan pengukuran empiris ketiga skema pada beban kerja rujukan medis sintetis dan memvalidasi implementasi Ascon terhadap 1.089 vektor KAT resmi.
+
+\section{Metode yang Diusulkan}
+\subsection{Model Ancaman}
+Penyerang diasumsikan dapat membaca dan mengubah berkas saat transit atau penyimpanan, tetapi tidak memegang kunci. Tabel~\ref{tab:ancaman} memetakan aset, ancaman, dan mekanisme yang diterapkan; distribusi dan rotasi kunci berada di luar cakupan.
+
+\begin{table}[htbp]
+\caption{Model Ancaman}
+\label{tab:ancaman}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.25\columnwidth}>{\raggedright\arraybackslash}p{0.28\columnwidth}>{\raggedright\arraybackslash}p{0.39\columnwidth}@{}}
+\toprule
+Aset & Ancaman & Mekanisme \\
+\midrule
+Berkas rujukan (1 KB, 1 MB, 10 MB) & Kebocoran isi saat transit atau penyimpanan & Enkripsi AEAD: AES-256-GCM, ChaCha20-Poly1305, atau Ascon-AEAD128 \\
+Integritas isi berkas & Modifikasi ciphertext atau tag & Tag autentikasi 16 byte; dekripsi gagal bila tag salah \\
+Metadata berkas (AAD) & Penukaran konteks berkas & AAD diautentikasi tanpa dienkripsi \\
+Kunci kriptografi & Pemakaian lintas algoritma; kebocoran & Kunci master 32 byte (CSPRNG); subkunci via HKDF-SHA256~\cite{b6} \\
+Nonce & Pemakaian ulang nonce & Nonce baru dari \texttt{os.urandom} tiap enkripsi \\
+Hasil dekripsi & Plaintext berbeda dari asli & SHA-256 hasil dekripsi dibandingkan dengan SHA-256 berkas asli \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Arsitektur Sistem}
+Arsitektur diimplementasikan dalam Python dengan pustaka \texttt{cryptography} 51.0.1 untuk AES-256-GCM dan ChaCha20-Poly1305 (dieksekusi OpenSSL) serta implementasi Ascon-AEAD128 Python murni yang ditulis mengikuti spesifikasi NIST SP 800-232~\cite{b3} dan divalidasi terhadap 1.089 vektor KAT resmi~\cite{b11}. Gambar~\ref{fig:arsitektur} memperlihatkan komponennya: modul antarmuka AEAD seragam (\texttt{src/aead.py}), derivasi subkunci HKDF-SHA256, tiga implementasi algoritma, dan jalur verifikasi SHA-256.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/architecture.png}
+\caption{Arsitektur benchmark AEAD untuk berkas rujukan medis.}
+\label{fig:arsitektur}
+\end{figure*}
+
+Alur data pengukuran menjaga agar hanya panggilan enkripsi dan dekripsi yang diukur: pembuatan kunci, nonce, pembacaan berkas, dan komputasi SHA-256 berada di luar region pengukuran \texttt{time.perf\_counter\_ns}. Setiap ulangan mengacak urutan algoritma, lalu untuk setiap algoritma dan ukuran membangkitkan nonce baru, mengenkripsi plaintext, mendekripsi ciphertext, dan membandingkan SHA-256 hasil dekripsi dengan SHA-256 berkas asli. Alur lengkapnya terdokumentasi di \texttt{docs/dataflow.mmd}.
+
+\subsection{Algoritma dan Parameter}
+Tabel~\ref{tab:parameter} merangkum parameter kriptografi. Subkunci diperoleh dari kunci master acak 32 byte melalui HKDF-SHA256~\cite{b6} dengan info berbeda per algoritma (\texttt{aead-bench:<nama>}) sehingga subkunci Ascon 16 byte tidak pernah sama dengan subkunci AES/ChaCha 32 byte. Kunci master dan seluruh nonce dibuat dengan \texttt{os.urandom} (CSPRNG sistem operasi); nonce baru dibangkitkan pada setiap pemanggilan enkripsi sehingga tidak pernah dipakai ulang dengan kunci yang sama. Data terasosiasi (AAD) diautentikasi tanpa dienkripsi.
+
+\begin{table}[htbp]
+\caption{Parameter Kriptografi}
+\label{tab:parameter}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.20\columnwidth}>{\raggedright\arraybackslash}p{0.23\columnwidth}>{\raggedright\arraybackslash}p{0.26\columnwidth}>{\raggedright\arraybackslash}p{0.21\columnwidth}@{}}
+\toprule
+Parameter & AES-256-GCM & ChaCha20-Poly1305 & Ascon-AEAD128 \\
+\midrule
+Panjang kunci & 32 byte & 32 byte & 16 byte \\
+Panjang nonce & 12 byte & 12 byte & 16 byte \\
+Panjang tag & 16 byte & 16 byte & 16 byte \\
+Derivasi kunci & HKDF-SHA256 & HKDF-SHA256 & HKDF-SHA256 \\
+Kekuatan keamanan & 256 bit & 256 bit & 128 bit \\
+Implementasi & OpenSSL & OpenSSL & Python murni \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+AES-256-GCM dipilih karena berstandar, berakselerasi perangkat keras, dan wajib di TLS 1.3; ChaCha20-Poly1305 menjadi alternatif pada perangkat tanpa akselerasi AES; Ascon-AEAD128 mewakili kandidat ringan untuk perangkat terkendala. Karena paket PyPI \texttt{ascon} 0.0.9 masih Ascon v1.2, kode referensi diambil dari pyascon~\cite{b10} dan ditulis ulang sebagai \emph{shim} benchmark tanpa mengubah hasil kriptografis.
+
+\subsection{Metodologi Pengujian}
+Ukuran berkas memakai byte desimal: 1 KB = 1.000 byte, 1 MB = 1.000.000 byte, dan 10 MB = 10.000.000 byte; throughput dihitung sebagai byte dibagi 1.000.000 per detik. Kombinasi 3 algoritma $\times$ 3 ukuran $\times$ 10 ulangan $\times$ 2 operasi menghasilkan 180 baris data mentah (\texttt{results/raw.csv}) dan 9 baris ringkasan (\texttt{results/summary.csv}). Setiap ulangan mengacak urutan algoritma untuk meredam bias urutan; setiap algoritma menjalani satu pemanasan yang tidak dicatat. Setelah setiap dekripsi, SHA-256 hasil dibandingkan dengan SHA-256 berkas asli; seluruh 180 pengukuran lulus verifikasi ini.
+
+Pengujian fungsional dan keamanan terdiri atas 18 uji pytest (roundtrip, AAD, kunci/nonce salah, manipulasi ciphertext/tag, pembanding RC4, validasi parameter, keunikan nonce, ekuivalensi shim). Kebenaran implementasi Ascon divalidasi terhadap seluruh 1.089 vektor \emph{known-answer test} (KAT) resmi ascon-c~\cite{b11} untuk enkripsi dan dekripsi.
+
+Perangkat uji: Intel Core i7-12650H (16 thread logis), RAM 16,9 GB, Windows 11 Pro 10.0.26300, Python 3.12.0, \texttt{cryptography} 51.0.1, matplotlib 3.11.2, dan pytest 9.2.0. Pengukuran waktu memakai \texttt{time.perf\_counter\_ns}; data uji berupa byte acak sintetis (bukan data pasien).
+
+\section{Hasil dan Pembahasan}
+\subsection{Uji Fungsional dan Keamanan}
+Seluruh 18 uji pytest lulus (\texttt{results/test\_log.txt}). Dekripsi normal mengembalikan data asli untuk ketiga algoritma. Kunci salah, nonce salah, perubahan satu byte ciphertext, perubahan satu byte tag, dan pemotongan tag semuanya ditolak dengan error autentikasi---tidak ada plaintext yang bocor saat verifikasi gagal. Tabel~\ref{tab:uji} merangkum hasilnya, dan Tabel~\ref{tab:tamper} membandingkan perilaku terhadap manipulasi. Pembanding RC4 memperlihatkan bahaya sebaliknya: ciphertext RC4 yang diubah satu byte tetap didekripsi ``berhasil'' dengan isi berubah tanpa peringatan, sejalan dengan pelarangan RC4 di RFC 7465~\cite{b7}.
+
+\begin{table}[htbp]
+\caption{Hasil Uji Fungsional dan Keamanan}
+\label{tab:uji}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.07\columnwidth}>{\raggedright\arraybackslash}p{0.43\columnwidth}>{\raggedright\arraybackslash}p{0.40\columnwidth}@{}}
+\toprule
+ID & Skenario & Hasil \\
+\midrule
+T1 & Normal, AAD, plaintext kosong & Lulus: roundtrip benar; AAD salah ditolak \\
+T2 & Kunci/nonce salah; ubah ciphertext/tag; tag dipotong & Lulus: \texttt{AuthenticationError} \\
+T3 & RC4 vs AEAD & Lulus: RC4 berubah diam-diam; AEAD menolak \\
+T4 & Validasi parameter, subkunci, nonce & Lulus: \texttt{ValueError}; 3 subkunci; 100 nonce unik \\
+T5 & KAT resmi Ascon-AEAD128 & Lulus: 1.089/1.089 vektor cocok \\
+T6 & Matriks performa 180 baris & Lulus: SHA-256 cocok, 0 gagal \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Seluruh 180 baris benchmark lulus verifikasi SHA-256; tiga subkunci berbeda, 100 nonce Ascon unik, dan 1.089/1.089 vektor KAT cocok pada pyascon maupun shim benchmark.
+
+\begin{table}[htbp]
+\caption{Perbandingan Perilaku terhadap Manipulasi}
+\label{tab:tamper}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.23\columnwidth}>{\raggedright\arraybackslash}p{0.145\columnwidth}>{\raggedright\arraybackslash}p{0.145\columnwidth}>{\raggedright\arraybackslash}p{0.145\columnwidth}>{\raggedright\arraybackslash}p{0.19\columnwidth}@{}}
+\toprule
+Perlakuan & AES & ChaCha & Ascon & RC4 \\
+\midrule
+Ubah 1 byte ciphertext & Ditolak & Ditolak & Ditolak & Berhasil$^{a}$ \\
+Ubah 1 byte tag & Ditolak & Ditolak & Ditolak & Tidak ada tag \\
+Kunci salah & Ditolak & Ditolak & Ditolak & Tidak terdeteksi \\
+Nonce salah & Ditolak & Ditolak & Ditolak & Tidak terdeteksi \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\parbox{0.95\columnwidth}{\scriptsize AES = AES-256-GCM; ChaCha = ChaCha20-Poly1305; Ascon = Ascon-AEAD128. $^{a}$Didekripsi tanpa peringatan; isi data berubah.}
+\end{table}
+
+\subsection{Hasil Kinerja}
+Tabel~\ref{tab:throughput} menyajikan throughput rata-rata sepuluh ulangan beserta simpangan baku sampel; Gambar~\ref{fig:benchmark} memvisualisasikannya dengan error bar. Waktu rata-rata enkripsi berkas 10 MB adalah 7,63 ms untuk AES-256-GCM, 12,19 ms untuk ChaCha20-Poly1305, dan 29,41 detik untuk Ascon-AEAD128; dekripsinya 7,21 ms, 11,49 ms, dan 29,39 detik.
+
+\begin{table}[htbp]
+\caption{Throughput Enkripsi dan Dekripsi (MB/s, Rata-Rata $\pm$ Simpangan Baku, $n=10$)}
+\label{tab:throughput}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Algoritma & Ukuran & Enkripsi & Dekripsi \\
+\midrule
+AES-256-GCM & 1 KB & 14,58 $\pm$ 4,00 & 29,61 $\pm$ 5,86 \\
+ & 1 MB & 1.168,89 $\pm$ 272,64 & 1.316,78 $\pm$ 91,20 \\
+ & 10 MB & 1.311,40 $\pm$ 99,50 & 1.387,07 $\pm$ 65,04 \\
+\addlinespace
+ChaCha20-Poly1305 & 1 KB & 13,49 $\pm$ 4,17 & 31,03 $\pm$ 11,16 \\
+ & 1 MB & 778,42 $\pm$ 71,34 & 830,54 $\pm$ 61,68 \\
+ & 10 MB & 820,11 $\pm$ 49,72 & 870,21 $\pm$ 27,20 \\
+\addlinespace
+Ascon-AEAD128 & 1 KB & 0,331 $\pm$ 0,043 & 0,336 $\pm$ 0,051 \\
+ & 1 MB & 0,341 $\pm$ 0,003 & 0,340 $\pm$ 0,003 \\
+ & 10 MB & 0,340 $\pm$ 0,002 & 0,340 $\pm$ 0,002 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/benchmark_throughput.png}
+\caption{Throughput enkripsi (kiri) dan dekripsi (kanan) dengan error bar simpangan baku sampel ($n=10$), skala log; 1 MB = 1.000.000 byte.}
+\label{fig:benchmark}
+\end{figure*}
+
+Tiga temuan utama. Pertama, AES-256-GCM tercepat pada semua ukuran, disusul ChaCha20-Poly1305; pada 10 MB AES mencapai 1.311,40 MB/s enkripsi dan 1.387,07 MB/s dekripsi, sedangkan ChaCha 820,11 dan 870,21 MB/s. Kedua, throughput AES dan ChaCha stabil terhadap ukuran (koefisien variasi 13--36\% pada 1 KB dan 0,5--7,6\% pada 10 MB), menandakan pengukuran tidak didominasi I/O; 1 KB lebih lambat karena overhead panggilan fungsi. Ketiga, Ascon-AEAD128 Python murni hanya mencapai 0,34 MB/s (29,41 detik untuk 10 MB).
+
+Angka Ascon tidak boleh dibaca sebagai batas algoritmik: AES dan ChaCha dieksekusi OpenSSL (C, akselerasi CPU), sedangkan Ascon dieksekusi Python murni. Perbandingan ini mengukur implementasi, bukan algoritma; implementasi teroptimasi seperti ascon-c jauh lebih cepat. Kekuatan keamanan Ascon-AEAD128 juga 128 bit~\cite{b3}, berbeda dari AES-256-GCM dan ChaCha20-Poly1305 yang diuji dengan kunci 256 bit; 128 bit tetap di atas ambang praktis untuk berkas rujukan medis, namun pembandingannya bukan antara tingkat keamanan yang sama.
+
+Kebenaran implementasi Ascon dijaga berlapis: shim Python murni diverifikasi menghasilkan ciphertext, tag, dan keputusan autentikasi identik byte-per-byte dengan kode referensi pyascon~\cite{b10} pada seluruh 1.089 vektor KAT resmi~\cite{b11}, sehingga selisih kinerja berasal dari sifat bahasa, bukan kesalahan implementasi. Dari sisi keamanan fungsional, ketiga skema menunjukkan perilaku AEAD yang benar, berkebalikan dengan RC4 yang diam-diam menerima data rusak.
+
+Rekomendasi praktis untuk skenario berkas rujukan Puskesmas di lingkungan server/desktop adalah AES-256-GCM (tercepat di pengukuran ini, akselerasi luas tersedia), dengan ChaCha20-Poly1305 sebagai alternatif yang kuat; Ascon-AEAD128 lebih relevan untuk perangkat terkendala dengan implementasi teroptimasi.
+
+\subsection{Implikasi bagi Puskesmas}
+Dari sudut pandang Puskesmas, hasil ini memberi tiga pesan praktis. Pertama, untuk berkas rujukan kecil seperti ringkasan hasil laboratorium (1 KB), seluruh algoritma selesai di bawah 3,1 ms sehingga keamanan dan kemudahan implementasi lebih menentukan daripada kinerja. Kedua, untuk berkas besar seperti citra radiologi 10 MB, AES-256-GCM menyelesaikan enkripsi dalam 7,63 ms, jauh di bawah waktu transmisi jaringan, sehingga tidak menjadi hambatan. Ketiga, semua skema AEAD menutup celah modifikasi diam-diam yang ditunjukkan RC4; kegagalan autentikasi harus ditangani dengan menolak berkas dan memberi peringatan, bukan memakainya.
+
+Selain itu, derivasi subkunci per algoritma melalui HKDF-SHA256~\cite{b6} memungkinkan satu kunci master untuk beberapa algoritma tanpa berbagi kunci yang sama antaralgoritma. Nonce acak 12 byte untuk AES/ChaCha dan 16 byte untuk Ascon memerlukan CSPRNG yang andal di perangkat Puskesmas; batas pemakaian nonce ($2^{32}$ untuk GCM dengan nonce acak 96 bit) jauh di atas kebutuhan rujukan harian, tetapi harus dipantau bila kunci yang sama dipakai bertahun-tahun.
+
+\subsection{Keterbatasan}
+Hasil ini terikat pada satu perangkat sehingga tidak menggeneralisasi ke lingkungan operasional Puskesmas atau rumah sakit. Data uji adalah sintetis acak, bukan berkas rujukan nyata, dan tidak ada data pasien asli yang dipakai. Pertukaran kunci antara Puskesmas dan rumah sakit (distribusi kunci, rotasi, pencabutan) berada di luar cakupan penelitian ini. Terakhir, implementasi Ascon yang diuji adalah Python murni, sehingga angkanya tidak mewakili potensi penuh Ascon.
+
+\section{Kesimpulan}
+Penelitian ini membandingkan AES-256-GCM, ChaCha20-Poly1305, dan Ascon-AEAD128 untuk pengamanan berkas rujukan medis Puskesmas melalui benchmark 3 algoritma $\times$ 3 ukuran $\times$ 10 ulangan dengan verifikasi SHA-256 dan validasi 1.089 vektor KAT resmi. AES-256-GCM mencatat throughput tertinggi (hingga 1.311,40 MB/s enkripsi dan 1.387,07 MB/s dekripsi pada 10 MB), diikuti ChaCha20-Poly1305, sementara Ascon-AEAD128 pada implementasi Python murni mencapai 0,34 MB/s. Ketiga skema menolak seluruh uji manipulasi, kontras dengan RC4 yang menerima data yang telah diubah tanpa peringatan. Implikasinya, pilihan algoritma untuk berkas rujukan medis harus AEAD; pada lingkungan desktop/server dengan OpenSSL, AES-256-GCM adalah pilihan kinerja terbaik, dengan catatan bahwa angka Ascon di sini mencerminkan implementasi Python murni dan tingkat keamanannya 128 bit. Penelitian lanjutan disarankan: benchmark Ascon teroptimasi, pengujian multi-perangkat, serta integrasi protokol pertukaran kunci.
+
+Kode sumber dan data lengkap tersedia di \url{https://github.com/unram-if/kkti26-[b/c/d]/tree/F1D02410078-v1.0} (ganti \texttt{[b/c/d]} dengan kelas sebelum publikasi).
+
+\begin{thebibliography}{00}
+\bibitem{b1} M. Dworkin, ``Recommendation for block cipher modes of operation: Galois/Counter Mode (GCM) and GMAC,'' NIST Special Publication 800-38D, Nov. 2007. [Online]. Tersedia: \url{https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf}
+
+\bibitem{b2} National Institute of Standards and Technology, ``Advanced Encryption Standard (AES),'' FIPS 197 (upd1), May 2023. [Online]. Tersedia: \url{https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.197-upd1.pdf}
+
+\bibitem{b3} M. S\"onmez Turan, K. McKay, D. Chang, J. Kang, and J. Kelsey, ``Ascon-based lightweight cryptography standards for constrained devices,'' NIST Special Publication 800-232, Aug. 2025. [Online]. Tersedia: \url{https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-232.pdf}
+
+\bibitem{b4} Y. Nir and A. Langley, ``ChaCha20 and Poly1305 for IETF protocols,'' RFC 8439, Jun. 2018. [Online]. Tersedia: \url{https://www.rfc-editor.org/rfc/rfc8439}
+
+\bibitem{b5} D. McGrew, ``An interface and algorithms for authenticated encryption,'' RFC 5116, Jan. 2008. [Online]. Tersedia: \url{https://www.rfc-editor.org/rfc/rfc5116}
+
+\bibitem{b6} H. Krawczyk and P. Eronen, ``HMAC-based extract-and-expand key derivation function (HKDF),'' RFC 5869, May 2010. [Online]. Tersedia: \url{https://www.rfc-editor.org/rfc/rfc5869}
+
+\bibitem{b7} A. Popov, ``Prohibiting RC4 cipher suites,'' RFC 7465, Feb. 2015. [Online]. Tersedia: \url{https://www.rfc-editor.org/rfc/rfc7465}
+
+\bibitem{b8} National Institute of Standards and Technology, ``Secure hash standard (SHS),'' FIPS 180-4, Aug. 2015. [Online]. Tersedia: \url{https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf}
+
+\bibitem{b9} E. Rescorla, ``The transport layer security (TLS) protocol version 1.3,'' RFC 8446, Aug. 2018. [Online]. Tersedia: \url{https://www.rfc-editor.org/rfc/rfc8446}
+
+\bibitem{b10} M. Meichsner, ``pyascon: Ascon implementation in Python,'' commit ed24e54abf9507d26fa49b46a56091570c7e743e. [Online]. Tersedia: \url{https://github.com/meichlseder/pyascon}
+
+\bibitem{b11} Ascon Team, ``ascon-c: Ascon reference implementation in C,'' commit 446347f21b209f3921c65ece70027c366cbe1693. [Online]. Tersedia: \url{https://github.com/ascon/ascon-c}
+\end{thebibliography}
+
+\end{document}
